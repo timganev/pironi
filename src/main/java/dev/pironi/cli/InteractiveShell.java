@@ -50,6 +50,9 @@ public final class InteractiveShell {
     private volatile String pendingAutoTurnResult;
     /** A pasted block stands as one line on the prompt and is restored when the line is sent. */
     private final PastedBlocks pastes = new PastedBlocks();
+    /** A pasted picture stands as {@code [Image #1]} and is attached when the line is sent. */
+    private final PastedImages images =
+            new PastedImages(dev.pironi.model.ImageAttachments.defaultStore());
     /** Longer than any gap between two characters of one paste, shorter than any human pause. */
     private static final int PASTE_GAP_MILLIS = 3;
     /** A ceiling so a program piping at us cannot be joined into one unbounded line. */
@@ -86,8 +89,8 @@ public final class InteractiveShell {
         this.themeStore = themeStore;
         this.lineReader = createLineReader(terminal, theme);
         if (this.lineReader != null) {
-            collapsePastedBlocks(this.lineReader, this.pastes);
-            pasteClipboardOnControlV(this.lineReader, this.pastes, clipboard);
+            collapsePastedBlocks(this.lineReader, this.pastes, this.images);
+            pasteClipboardOnControlV(this.lineReader, this.pastes, this.images, clipboard);
         }
         this.fallbackInput = null;
         this.output = output;
@@ -238,8 +241,9 @@ public final class InteractiveShell {
 
             if (line == null) break;
             // The prompt showed a stand-in; the agent gets every character that was pasted.
-            line = pastes.expand(ByteOrderMark.stripped(line)).strip();
+            line = images.expand(pastes.expand(ByteOrderMark.stripped(line))).strip();
             pastes.clear();
+            images.clear();
             if (line.isBlank()) continue;
 
             if (line.equals("/exit") || line.equals("/quit")) {
@@ -733,7 +737,9 @@ public final class InteractiveShell {
      * prompt instead of the whole thing. The built-in does the reading; only what it left in the
      * buffer is rewritten, so the terminal handshake stays JLine's business.
      */
-    private static void collapsePastedBlocks(LineReader reader, PastedBlocks pastes) {
+    private static void collapsePastedBlocks(
+            LineReader reader, PastedBlocks pastes, PastedImages images
+    ) {
         String widget = "pironi-paste";
         reader.getWidgets().put(widget, () -> {
             String before = reader.getBuffer().toString();
@@ -741,7 +747,7 @@ public final class InteractiveShell {
             reader.callWidget(LineReader.BEGIN_PASTE);
             String after = reader.getBuffer().toString();
             String pasted = insertedText(before, after, at);
-            String shown = pastes.collapse(pasted);
+            String shown = standIn(pasted, pastes, images);
             if (pasted.isEmpty() || shown.equals(pasted)) return true;
             reader.getBuffer().clear();
             reader.getBuffer().write(before.substring(0, at) + shown + before.substring(at));
@@ -764,12 +770,17 @@ public final class InteractiveShell {
      * no readable clipboard the key does nothing, which still leaves the next paste intact.
      */
     private static void pasteClipboardOnControlV(
-            LineReader reader, PastedBlocks pastes, java.util.function.Supplier<String> clipboard
+            LineReader reader,
+            PastedBlocks pastes,
+            PastedImages images,
+            java.util.function.Supplier<String> clipboard
     ) {
         String widget = "pironi-clipboard-paste";
         reader.getWidgets().put(widget, () -> {
             String text = clipboard.get();
-            if (text != null && !text.isEmpty()) reader.getBuffer().write(pastes.collapse(text));
+            if (text != null && !text.isEmpty()) {
+                reader.getBuffer().write(standIn(text, pastes, images));
+            }
             return true;
         });
         Reference binding = new Reference(widget);
@@ -777,6 +788,12 @@ public final class InteractiveShell {
             KeyMap<org.jline.reader.Binding> keyMap = reader.getKeyMaps().get(keyMapName);
             if (keyMap != null) keyMap.bind(binding, KeyMap.ctrl('V'));
         }
+    }
+
+    /** What a paste leaves on the prompt: a picture's stand-in, a block's, or the text itself. */
+    private static String standIn(String pasted, PastedBlocks pastes, PastedImages images) {
+        String image = images.attach(pasted);
+        return image != null ? image : pastes.collapse(pasted);
     }
 
     /** What the paste added, given where the cursor was. Empty when the buffer did not grow. */

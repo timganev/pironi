@@ -29,4 +29,14 @@ class SystemClipboardTest {
     void lineBreaksBecomeTheOnesABracketedPasteLeaves() {
         assertEquals("one\ntwo\nthree", SystemClipboard.normalized("one\r\ntwo\rthree"));
     }
+
+    @Test
+    void aClipboardIsAPictureOnlyWhenItOffersNoTextBesideIt() {
+        assertEquals(true, SystemClipboard.offersOnlyAPicture("image/png\nimage/bmp\n"));
+        assertEquals(false, SystemClipboard.offersOnlyAPicture(
+                "text/html\nimage/png\ntext/plain;charset=utf-8\n"));
+        assertEquals(false, SystemClipboard.offersOnlyAPicture("TARGETS\nUTF8_STRING\nimage/png\n"));
+        assertEquals(false, SystemClipboard.offersOnlyAPicture("text/plain\n"));
+        assertEquals(false, SystemClipboard.offersOnlyAPicture(""));
+    }
 }

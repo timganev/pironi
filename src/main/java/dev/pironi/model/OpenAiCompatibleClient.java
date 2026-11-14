@@ -392,9 +392,9 @@ public final class OpenAiCompatibleClient implements ModelClient {
 
         ArrayNode messageArray = payload.putArray("messages");
         for (ChatMessage message : messages) {
-            messageArray.addObject()
-                    .put("role", message.role())
-                    .put("content", message.content());
+            ObjectNode sent = messageArray.addObject().put("role", message.role());
+            ImageAttachments.writeContent(
+                    sent, message.role(), message.content(), ImageAttachments.defaultStore());
         }
         if (plainRecovery) {
             messageArray.addObject()
