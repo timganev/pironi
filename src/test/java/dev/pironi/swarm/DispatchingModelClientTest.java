@@ -2,6 +2,8 @@ package dev.pironi.swarm;
 
 import dev.pironi.model.ChatMessage;
 import dev.pironi.model.ModelResponse;
+import dev.pironi.model.RateLimitSignals;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,6 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DispatchingModelClientTest {
+    /** The dispatcher turns on a JVM-wide flag; leave it off for the tests that run after this class. */
+    @AfterEach
+    void resetRetryAfter() {
+        RateLimitSignals.honorRetryAfter(false);
+    }
+
 
     private static String chars(int n) {
         return "x".repeat(n);

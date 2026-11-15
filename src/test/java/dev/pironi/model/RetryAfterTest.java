@@ -2,6 +2,7 @@ package dev.pironi.model;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -22,6 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** --swarm: a 429 or 503 that says when to come back is waited out as asked, not guessed at. */
 class RetryAfterTest {
     private HttpServer server;
+
+    @BeforeEach
+    void startWithoutSwarm() {
+        RateLimitSignals.honorRetryAfter(false);
+    }
 
     @AfterEach
     void stop() {
