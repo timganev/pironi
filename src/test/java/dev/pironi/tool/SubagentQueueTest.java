@@ -37,6 +37,9 @@ class SubagentQueueTest {
         assertTrue(handles.stream().allMatch(h -> h.status().equals("completed")), handles.toString());
         assertTrue(handles.get(3).output().contains("queued"), handles.get(3).output());
         assertEquals(4, manager.activeCount(), "queued children count as active, so the barrier waits for them");
+        // Let both slots fill before releasing; on a slow runner the second child may not have started yet.
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (running.get() < 2 && System.nanoTime() < deadline) Thread.sleep(5);
         release.countDown();
         List<SubagentResult> done = manager.awaitCompleted(Duration.ofSeconds(10));
         assertEquals(4, done.size());
