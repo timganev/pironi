@@ -23,10 +23,19 @@ class TerminalStatusReporterTest {
     @Test
     void formatsStableStatusLine() {
         assertEquals(
-                "⠹ model │ project │ ctx ~7% │ working 18s │ turn 2/8",
-                TerminalStatusReporter.formatLine("⠹", "model", "project", 7, 18, 2, 8)
+                "⠹ model │ project │ ctx ~2.8k/40.0k 7% │ working 18s │ turn 2/8",
+                TerminalStatusReporter.formatLine("⠹", "model", "project",
+                        TerminalStatusReporter.formatContext(2_800, 40_000, false), 18, 2, 8)
         );
         assertEquals("<1%", TerminalStatusReporter.formatContextPercent(0));
+    }
+
+    @Test
+    void formatsContextLikeHermes() {
+        assertEquals("19.9k/131.1k 15%",
+                TerminalStatusReporter.formatContext(19_900, 131_072, true));
+        assertEquals("~412/131.1k <1%",
+                TerminalStatusReporter.formatContext(412, 131_072, false));
     }
 
     @Test
@@ -206,7 +215,7 @@ class TerminalStatusReporterTest {
         reporter.close();
 
         String rendered = bytes.toString(StandardCharsets.UTF_8);
-        long statusRows = rendered.lines().filter(l -> l.contains("ctx ~")).count();
+        long statusRows = rendered.lines().filter(l -> l.contains("ctx ")).count();
         assertEquals(0, statusRows, "no repeated status rows on a dumb terminal: " + rendered);
     }
 

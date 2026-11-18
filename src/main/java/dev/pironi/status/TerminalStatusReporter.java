@@ -32,7 +32,16 @@ public final class TerminalStatusReporter implements StatusReporter {
     private final ThemeSettings theme;
     private final StatusGlyphs glyphs;
     private final Object outputLock = new Object();
-    private volatile int lastContextPercent;
+    /** Tokens in the context the row shows; exact when the server counted them, else estimated. */
+    private volatile long lastContextTokens;
+    private volatile boolean lastContextExact;
+    /**
+     * The server's count after the last reply, and the characters it covered. The next estimate
+     * starts from it and adds only the new text, so the row does not jump back to a rough guess.
+     */
+    private volatile long anchorTokens;
+    private volatile long anchorCharacters;
+    private volatile long pendingCharacters;
     private volatile double lastEvalTokensPerSecond;
     private volatile boolean lastEvalRateApproximate;
     private volatile java.util.function.Supplier<int[]> subagentCounts;
@@ -111,8 +120,17 @@ public final class TerminalStatusReporter implements StatusReporter {
 
     @Override
     public Activity thinking(int turn, List<ChatMessage> messages) {
-        int contextPercent = estimateContextPercent(messages, contextSize);
-        lastContextPercent = contextPercent;
+        long characters = countCharacters(messages);
+        pendingCharacters = characters;
+        if (anchorTokens > 0 && characters >= anchorCharacters) {
+            lastContextTokens = anchorTokens + (characters - anchorCharacters + 3) / 4;
+            lastContextExact = characters == anchorCharacters;
+        } else {
+            // No count from the server yet, or the history was cut since: estimate it all.
+            lastContextTokens = Math.max(1, (characters + 3) / 4);
+            lastContextExact = false;
+        }
+        String context = contextLabel();
         AtomicBoolean running = new AtomicBoolean(true);
         long started = System.nanoTime();
         Thread ticker = Thread.startVirtualThread(() -> {
@@ -123,7 +141,7 @@ public final class TerminalStatusReporter implements StatusReporter {
                         SPINNER[frame++ % SPINNER.length],
                         model,
                         workspace,
-                        contextPercent,
+                        context,
                         seconds,
                         turn,
                         maxTurns
@@ -145,15 +163,15 @@ public final class TerminalStatusReporter implements StatusReporter {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            render(withEvalRate("● " + model + " │ " + workspace + " │ ctx ~"
-                    + formatContextPercent(lastContextPercent) + " │ processing"));
+            render(withEvalRate("● " + model + " │ " + workspace + " │ ctx "
+                    + contextLabel() + " │ processing"));
         };
     }
 
     @Override
     public void tool(String toolName) {
-        render(withEvalRate("⚙ " + model + " │ " + workspace + " │ ctx ~"
-                + formatContextPercent(lastContextPercent) + " │ tool " + toolName));
+        render(withEvalRate("⚙ " + model + " │ " + workspace + " │ ctx "
+                + contextLabel() + " │ tool " + toolName));
     }
 
     @Override
@@ -190,12 +208,20 @@ public final class TerminalStatusReporter implements StatusReporter {
 
     @Override
     public void idle() {
-        render(withEvalRate("● " + model + " │ " + workspace + " │ ctx ~"
-                + formatContextPercent(lastContextPercent) + " │ ready"));
+        render(withEvalRate("● " + model + " │ " + workspace + " │ ctx "
+                + contextLabel() + " │ ready"));
     }
 
     @Override
     public void modelResponse(ModelResponse response) {
+        if (response.promptTokens() > 0) {
+            // The prompt as the server counted it, plus the reply that now joins the history.
+            anchorTokens = response.promptTokens() + Math.max(0, response.outputTokens());
+            anchorCharacters = pendingCharacters + "assistant".length()
+                    + (response.content() == null ? 0 : response.content().length());
+            lastContextTokens = anchorTokens;
+            lastContextExact = true;
+        }
         if (response.outputTokens() > 0 && response.evalDurationNanos() > 0) {
             lastEvalTokensPerSecond = response.outputTokens() * 1_000_000_000.0
                     / response.evalDurationNanos();
@@ -264,7 +290,10 @@ public final class TerminalStatusReporter implements StatusReporter {
     public void configurationChanged(String model, int contextSize) {
         this.model = model;
         this.contextSize = contextSize;
-        lastContextPercent = 0;
+        lastContextTokens = 0;
+        lastContextExact = false;
+        anchorTokens = 0;
+        anchorCharacters = 0;
         lastEvalTokensPerSecond = 0;
         lastEvalRateApproximate = false;
         idle();
@@ -277,27 +306,47 @@ public final class TerminalStatusReporter implements StatusReporter {
     }
 
     static int estimateContextPercent(List<ChatMessage> messages, int contextSize) {
-        long characters = messages.stream()
+        long estimatedTokens = Math.max(1, (countCharacters(messages) + 3) / 4);
+        return (int) Math.min(100, Math.round(estimatedTokens * 100.0 / contextSize));
+    }
+
+    private static long countCharacters(List<ChatMessage> messages) {
+        return messages.stream()
                 .mapToLong(message -> message.role().length() + message.content().length())
                 .sum();
-        long estimatedTokens = Math.max(1, (characters + 3) / 4);
-        return (int) Math.min(100, Math.round(estimatedTokens * 100.0 / contextSize));
+    }
+
+    private String contextLabel() {
+        return formatContext(lastContextTokens, contextSize, lastContextExact);
+    }
+
+    /** "19.9k/131.1k 15%", with a leading "~" when the count is an estimate. */
+    static String formatContext(long tokens, int contextSize, boolean exact) {
+        int percent = contextSize <= 0 ? 0
+                : (int) Math.min(100, Math.round(tokens * 100.0 / contextSize));
+        return (exact ? "" : "~") + formatTokens(tokens) + "/" + formatTokens(contextSize)
+                + " " + formatContextPercent(percent);
+    }
+
+    static String formatTokens(long tokens) {
+        if (tokens < 1_000) return Long.toString(Math.max(0, tokens));
+        return String.format(Locale.ROOT, "%.1fk", tokens / 1_000.0);
     }
 
     static String formatLine(
             String spinner,
             String model,
             String workspace,
-            int contextPercent,
+            String context,
             long seconds,
             int turn,
             int maxTurns
     ) {
-        return "%s %s │ %s │ ctx ~%s │ working %ds │ turn %d/%d".formatted(
+        return "%s %s │ %s │ ctx %s │ working %ds │ turn %d/%d".formatted(
                 spinner,
                 model,
                 workspace,
-                formatContextPercent(contextPercent),
+                context,
                 seconds,
                 turn,
                 maxTurns
