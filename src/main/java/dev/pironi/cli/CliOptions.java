@@ -49,13 +49,15 @@ record CliOptions(
         boolean noTui,
         int maxSubagents,
         int subagentTimeoutSeconds,
-        SwarmSettings swarm
+        SwarmSettings swarm,
+        boolean recordSession
 ) {
     private static final Path DEFAULT_WORKSPACE = Path.of(
             System.getProperty("user.dir", ".")
     ).toAbsolutePath().normalize();
     private static final Set<String> BOOLEAN_FLAGS = Set.of(
-            "interactive", "no-interactive", "no-tui", "continue", "portable", "stop-repetition", "swarm", "swarm-blind");
+            "interactive", "no-interactive", "no-tui", "continue", "portable", "stop-repetition", "swarm", "swarm-blind",
+            "record-session");
     private static final Set<String> VALUE_OPTIONS = Set.of(
             "provider", "base-url", "api-key-env", "model", "workspace", "task", "task-file",
             "approval", "activity", "max-turns", "context", "max-output-tokens", "thinking-budget",
@@ -99,7 +101,8 @@ record CliOptions(
                 noTui,
                 maxSubagents,
                 subagentTimeoutSeconds,
-                swarm
+                swarm,
+                recordSession
         );
     }
 
@@ -141,7 +144,8 @@ record CliOptions(
                 noTui,
                 maxSubagents,
                 subagentTimeoutSeconds,
-                swarm
+                swarm,
+                recordSession
         );
     }
 
@@ -176,7 +180,8 @@ record CliOptions(
                 noTui,
                 maxSubagents,
                 subagentTimeoutSeconds,
-                swarm
+                swarm,
+                recordSession
         );
     }
 
@@ -211,7 +216,8 @@ record CliOptions(
                 noTui,
                 maxSubagents,
                 subagentTimeoutSeconds,
-                swarm
+                swarm,
+                recordSession
         );
     }
 
@@ -288,9 +294,13 @@ record CliOptions(
             }
         }
 
+        // A conversation with a local model is private unless the run is started to be kept:
+        // without --record-session nothing of it is written, and the trace goes only where an
+        // explicit --trace sends it.
+        boolean recordSession = values.containsKey("record-session");
         Path trace = values.containsKey("trace")
                 ? Path.of(values.get("trace"))
-                : workspace.resolve(".pironi/trace.jsonl");
+                : recordSession ? workspace.resolve(".pironi/trace.jsonl") : null;
         // A release keeps its skills, sessions and memory in ~/.pironi like every other way of
         // running Pironi, so upgrading is unzipping a new folder rather than starting over.
         // --portable puts all of it inside the bundle instead, for a copy on a stick that leaves
@@ -394,7 +404,8 @@ record CliOptions(
                         environment.containsKey("PIRONI_SWARM_PROFILE")
                                 ? Path.of(environment.get("PIRONI_SWARM_PROFILE"))
                                 : pironiHome.resolve("swarm-profile.json")
-                )
+                ),
+                recordSession
         );
     }
 

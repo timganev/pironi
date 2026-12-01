@@ -172,7 +172,8 @@ public final class PersistentAgentMemory implements AgentMemory {
 
     /** Only what the run nominated as durable reaches the file. */
     @Override public synchronized void rememberFindings(java.util.List<String> durable) {
-        if (findingsStore == null || durable.isEmpty()) return;
+        // A private run learns for itself; nothing it established outlives it.
+        if (findingsStore == null || durable.isEmpty() || !sessions.recording()) return;
         findingsStore.save(currentWorkspace.get(), durable,
                 java.time.LocalDate.now().toString(), currentSessionId());
     }

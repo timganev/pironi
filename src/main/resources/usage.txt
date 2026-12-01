@@ -23,6 +23,7 @@ Agent:
   --task TEXT                                  optional initial interactive task
   --task-file PATH                             read the task as UTF-8; conflicts with --task
   --no-tui                                     interactive without terminal rendering
+  --record-session                             keep this run: session archive, trace, findings
   --continue                                   reopen the newest session in this workspace
   --resume SESSION-ID                          reopen that session
   --max-turns N                                 default: 8
@@ -31,7 +32,8 @@ Agent:
   --thinking-budget N                           OpenAI-compatible: end thinking after N tokens; off by default
   --stop-repetition                            OpenAI-compatible: stop a reply whose tail repeats itself
   --timeout-seconds N                           model request timeout, default: 600
-  --trace PATH                                  default: WORKSPACE/.pironi/trace.jsonl
+  --trace PATH                                  default: none; WORKSPACE/.pironi/trace.jsonl
+                                                with --record-session
   --pironi-home PATH                            default: ~/.pironi
   --portable                                   keep home, sessions and skills inside the bundle
   --personal-context auto|allow|deny            default: allow; auto: Ollama only

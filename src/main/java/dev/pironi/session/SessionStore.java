@@ -28,14 +28,27 @@ public final class SessionStore {
 
     private final Path sessionsDir;
     private final ObjectMapper mapper;
+    private final boolean recording;
     private Path currentPath;
     private SessionMeta currentMeta;
 
     public SessionStore(Path pironiHome, ObjectMapper mapper) throws IOException {
+        this(pironiHome, mapper, true);
+    }
+
+    /**
+     * @param recording false keeps the current session in memory only: no transcript,
+     *                  checkpoint, meta or index entry is written. Earlier sessions stay readable.
+     */
+    public SessionStore(Path pironiHome, ObjectMapper mapper, boolean recording) throws IOException {
         this.sessionsDir = pironiHome.resolve("sessions");
         Files.createDirectories(sessionsDir);
         this.mapper = mapper;
+        this.recording = recording;
     }
+
+    /** Whether this run's conversation goes into the session archive. */
+    public boolean recording() { return recording; }
 
     // ── create ─────────────────────────────────────────────────────────
 
@@ -46,7 +59,7 @@ public final class SessionStore {
         if (slug.isBlank()) slug = "session";
         String ts = FMT.format(Instant.now());
         String id = ts + "-" + slug + "-" + UUID.randomUUID().toString().substring(0, 8);
-        currentPath = sessionsDir.resolve(id + ".jsonl");
+        currentPath = recording ? sessionsDir.resolve(id + ".jsonl") : null;
         currentMeta = new SessionMeta(id, model, workspace.toString(), contextLimit, maxTurns,
                 Instant.now().toString(), 0, 0, "active");
         return currentMeta;
@@ -55,7 +68,14 @@ public final class SessionStore {
     // ── write ──────────────────────────────────────────────────────────
 
     public synchronized void appendTurn(ChatMessage message, long promptTokens, long outputTokens) {
-        if (currentPath == null) return;
+        if (currentPath == null) {
+            if (currentMeta != null) {
+                currentMeta = currentMeta.withTokens(
+                        currentMeta.totalPromptTokens() + promptTokens,
+                        currentMeta.totalOutputTokens() + outputTokens);
+            }
+            return;
+        }
         ObjectNode node = mapper.createObjectNode()
                 .put("ts", Instant.now().toString())
                 .put("role", message.role())
@@ -93,7 +113,7 @@ public final class SessionStore {
     // ── meta ───────────────────────────────────────────────────────────
 
     public void saveMeta() {
-        if (currentMeta == null) return;
+        if (currentMeta == null || !recording) return;
         writeJson(sessionsDir.resolve(currentMeta.id() + ".meta.json"), mapper.valueToTree(currentMeta));
         updateIndex(currentMeta);
     }
@@ -109,7 +129,7 @@ public final class SessionStore {
     // ── checkpoint ─────────────────────────────────────────────────────
 
     public void saveCheckpoint(String compressedJson) {
-        if (currentMeta == null) return;
+        if (currentMeta == null || !recording) return;
         try {
             JsonNode checkpoint = mapper.readTree(compressedJson);
             AtomicFile.writeString(sessionsDir.resolve(currentMeta.id() + ".ckpt.json"),

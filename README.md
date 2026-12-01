@@ -496,7 +496,14 @@ There is no delete tool. Deleting goes through `run_command` (`rm`, `del`),
 which means it is shown and confirmed like any other command instead of being
 one auto-approved tool call.
 
-Interactive sessions are persisted under `~/.pironi/sessions`. `/sessions`
+Runs are private by default: nothing of the conversation is written to disk -
+no session transcript, checkpoint or index entry, no trace, no new findings.
+Start with `--record-session` to keep the run in `~/.pironi/sessions`, write the
+trace to `WORKSPACE/.pironi/trace.jsonl` and let it save findings. An explicit
+`--trace PATH` writes a trace without recording the session. Neither is
+remembered in the last-session profile, so every recorded run is asked for.
+
+Recorded sessions live under `~/.pironi/sessions`. `/sessions`
 lists them, `/search TEXT` finds one by content, `/delete-session ID` removes one,
 `/resume [ID]` schedules a saved checkpoint for the next request,
 and `/compress now` schedules semantic compression for the next request.
@@ -555,7 +562,8 @@ advisory note was tried first, and the agent cited it and then ignored it.
 
 Skills live under `~/.pironi/skills/NAME/SKILL.md`. Pironi performs a small
 lexical metadata scan and automatically loads at most one unambiguous relevant
-skill; it does not use embeddings or load every skill body. `/skill NAME`
+skill, and only when the request hits at least two of its trigger words (or one
+trigger and two description words); a single matching word is not enough; it does not use embeddings or load every skill body. `/skill NAME`
 selects one explicitly, `/skill off` suppresses automatic selection for the
 session, and `/skill auto` enables it again.
 
@@ -635,9 +643,9 @@ change files or external state. In auto mode, opt in explicitly with an exact
 
 ## Context files and privacy
 
-Besides the trace, Pironi writes two kinds of task-derived content to disk:
-sessions under `~/.pironi/sessions` and cross-run findings under
-`~/.pironi/findings`. Both can contain material the agent read while working.
+With `--record-session`, besides the trace, Pironi writes two kinds of
+task-derived content to disk: sessions under `~/.pironi/sessions` and cross-run
+findings under `~/.pironi/findings`. Both can contain material the agent read while working.
 Treat them as you would the trace.
 
 Pironi can load layered context without requiring one monolithic memory file:

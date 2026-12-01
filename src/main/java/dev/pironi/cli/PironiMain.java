@@ -75,6 +75,8 @@ import dev.pironi.tool.ToolRegistry;
 import dev.pironi.tool.WriteFileTool;
 import dev.pironi.trace.CollectingTraceWriter;
 import dev.pironi.trace.JsonlTraceWriter;
+import dev.pironi.trace.NoOpTraceWriter;
+import dev.pironi.trace.TraceWriter;
 import dev.pironi.verification.NoOpVerificationGate;
 import dev.pironi.verification.ProjectVerificationGate;
 import org.jline.terminal.Terminal;
@@ -232,12 +234,14 @@ public final class PironiMain {
         checkpoints.pruneOrphans(Duration.ofDays(7));
 
         // Memory stores (L2, L3, L4)
-        SessionStore sessions = new SessionStore(options.pironiHome(), objectMapper);
+        SessionStore sessions = new SessionStore(
+                options.pironiHome(), objectMapper, options.recordSession());
         // Transcripts and traces hold whatever the agent read on the way, so they are kept for a
         // window rather than for ever.
         sessions.pruneOlderThan(RETENTION);
-        JsonlTraceWriter.pruneOlderThan(
-                options.tracePath(), RETENTION, objectMapper);
+        if (options.tracePath() != null) {
+            JsonlTraceWriter.pruneOlderThan(options.tracePath(), RETENTION, objectMapper);
+        }
         ContextCompressor compressor = new ContextCompressor(options.contextSize(), objectMapper);
         SkillStore skills = new SkillStore(options.pironiHome());
         plantBundledSkills(options.pironiHome());
@@ -264,7 +268,8 @@ public final class PironiMain {
         );
         boolean interactive = options.interactive() && !options.noTui();
 
-        Set<Path> hiddenAgentPaths = Set.of(options.tracePath().toAbsolutePath().normalize());
+        Set<Path> hiddenAgentPaths = options.tracePath() == null ? Set.of()
+                : Set.of(options.tracePath().toAbsolutePath().normalize());
         List<Path> readRoots = readRoots(options.searchRoots(), options.readScope());
         HeaderResolver headerResolver = buildHeaderResolver(options);
         List<Tool> availableTools = new ArrayList<>(List.of(
@@ -409,7 +414,8 @@ public final class PironiMain {
         }
 
         try (
-                var trace = new JsonlTraceWriter(options.tracePath(), objectMapper);
+                TraceWriter trace = options.tracePath() == null ? new NoOpTraceWriter()
+                        : new JsonlTraceWriter(options.tracePath(), objectMapper);
                 var input = new BufferedReader(new InputStreamReader(System.in, consoleCharset()));
                 status
         ) {
@@ -457,10 +463,13 @@ public final class PironiMain {
             );
             runtimeDoctor.useTerminal(terminal);
             // Print the session id + resume command so a crashed/closed CLI can be picked up again.
+            // A private run has no checkpoint to point a crash at, so it names none.
             String sessionId = memory.currentSessionId();
-            currentSessionId = sessionId;
+            if (options.recordSession()) currentSessionId = sessionId;
             if (interactive) {
-                System.out.println(sessionBanner(sessionId, options.pironiHome()));
+                System.out.println(options.recordSession()
+                        ? sessionBanner(sessionId, options.pironiHome())
+                        : privateBanner(options.pironiHome()));
             }
             // (headless --no-interactive keeps stdout clean for machine consumption)
             ConsoleApprovalPolicy approvalPolicy = new ConsoleApprovalPolicy(
@@ -690,7 +699,7 @@ public final class PironiMain {
                     }
                     checkpoints.discardAll();
                 }).run(options.task());
-                System.out.println("Trace: " + options.tracePath().toAbsolutePath().normalize());
+                printTraceLocation(options);
                 return exitCode;
             }
 
@@ -702,9 +711,15 @@ public final class PironiMain {
             // No terminal here, so nothing is wrapped; a table is still worth aligning.
             System.out.println(MarkdownAnswer.render(result.output(), 0));
             System.out.println("Turns: " + result.turns());
-            System.out.println("Trace: " + options.tracePath().toAbsolutePath().normalize());
+            printTraceLocation(options);
             return result.success() ? 0 : 1;
         }
+    }
+
+    private static void printTraceLocation(CliOptions options) {
+        System.out.println(options.tracePath() == null
+                ? "Private session: nothing recorded (start with --record-session to keep it)."
+                : "Trace: " + options.tracePath().toAbsolutePath().normalize());
     }
 
     /**
@@ -836,8 +851,9 @@ public final class PironiMain {
             if (entries.isEmpty()) return "";
             return entries.stream().map(entry -> entry.name() + " - " + entry.description())
                     .collect(Collectors.joining("; "))
-                    + ". They live outside the workspace, are chosen automatically from the "
-                    + "request before the first turn, and are not files to look for.";
+                    + ". They live outside the workspace and are not files to look for. One is "
+                    + "applied automatically only when the request clearly names its subject; "
+                    + "otherwise call read_skill only if a skill's description fits the request.";
         } catch (IOException e) {
             return "";
         }
@@ -1106,12 +1122,23 @@ public final class PironiMain {
      *             ordinary one while writing somewhere else entirely.
      */
     static String sessionBanner(String sessionId, Path home) {
-        Path ordinary = Path.of(System.getProperty("user.home"), ".pironi")
-                .toAbsolutePath().normalize();
-        String where = home == null || home.toAbsolutePath().normalize().equals(ordinary)
-                ? "" : "  |  home: " + home.toAbsolutePath().normalize();
+        String where = homeNote(home);
         return "Pironi " + BuildVersion.current() + where + "  |  Session: " + sessionId
                 + "  |  continue with: /resume " + sessionId;
+    }
+
+    private static String homeNote(Path home) {
+        Path ordinary = Path.of(System.getProperty("user.home"), ".pironi")
+                .toAbsolutePath().normalize();
+        return home == null || home.toAbsolutePath().normalize().equals(ordinary)
+                ? "" : "  |  home: " + home.toAbsolutePath().normalize();
+    }
+
+    /** The banner of a run started without --record-session: there is nothing to resume. */
+    static String privateBanner(Path home) {
+        String where = homeNote(home);
+        return "Pironi " + BuildVersion.current() + where
+                + "  |  private session: nothing is recorded (start with --record-session to keep it)";
     }
 
     /** Header resolver for {@code http_get}. */

@@ -23,7 +23,8 @@ final class LastSessionStore {
             "context",
             "max-output-tokens",
             "timeout-seconds",
-            "trace",
+            // trace is deliberately absent as well: a replayed path would switch the trace on for
+            // every later start, and a run is private unless it is asked to be kept.
             // pironi-home is deliberately absent. This file lives inside the home, so replaying it
             // is a memory telling the next run where memory is kept - and once a --portable or a
             // one-off --pironi-home was written here, every later start with no arguments went
@@ -76,9 +77,6 @@ final class LastSessionStore {
             case "search-roots" -> java.util.Arrays.stream(value.split(","))
                     .map(String::trim).filter(v -> !v.isEmpty())
                     .anyMatch(v -> Files.isDirectory(Path.of(v)));
-            // The trace file itself is created on demand; the directory holding it is not.
-            case "trace" -> Path.of(value).getParent() == null
-                    || Files.isDirectory(Path.of(value).getParent());
             default -> true;
         };
     }
@@ -95,7 +93,6 @@ final class LastSessionStore {
         properties.setProperty("context", Integer.toString(options.contextSize()));
         properties.setProperty("max-output-tokens", Integer.toString(options.maxOutputTokens()));
         properties.setProperty("timeout-seconds", Long.toString(options.modelTimeout().toSeconds()));
-        properties.setProperty("trace", options.tracePath().toString());
         properties.setProperty("personal-context", cliName(options.personalContextMode()));
         properties.setProperty("status", cliName(options.statusMode()));
         if (options.verifyCommand() != null && !options.verifyCommand().isBlank()) {

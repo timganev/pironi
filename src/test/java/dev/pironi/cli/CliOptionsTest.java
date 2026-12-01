@@ -38,6 +38,28 @@ class CliOptionsTest {
     Path temporaryDirectory;
 
     @Test
+    void aRunIsPrivateUnlessRecordSessionIsGiven() {
+        String ws = temporaryDirectory.toString();
+        CliOptions plain = CliOptions.parse(
+                new String[]{"--provider", "ollama", "--workspace", ws}, Map.of());
+        assertTrue(!plain.recordSession());
+        assertNull(plain.tracePath());
+
+        CliOptions recorded = CliOptions.parse(
+                new String[]{"--provider", "ollama", "--workspace", ws, "--record-session"}, Map.of());
+        assertTrue(recorded.recordSession());
+        assertEquals(temporaryDirectory.resolve(".pironi/trace.jsonl"), recorded.tracePath());
+
+        // An explicit trace is honoured without archiving the session.
+        Path trace = temporaryDirectory.resolve("bench.jsonl");
+        CliOptions traced = CliOptions.parse(
+                new String[]{"--provider", "ollama", "--workspace", ws, "--trace", trace.toString()},
+                Map.of());
+        assertTrue(!traced.recordSession());
+        assertEquals(trace, traced.tracePath());
+    }
+
+    @Test
     void bareOptionsUseInitialLocalModel() {
         CliOptions options = CliOptions.parse(new String[0], Map.of());
 

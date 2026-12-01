@@ -13,6 +13,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PironiMainTest {
@@ -61,6 +62,13 @@ class PironiMainTest {
         assertTrue(hint.contains("--resume 20260819-020000-outlook-e2e-79365308"), hint);
         assertEquals("", PironiMain.resumeHint(""), "no session yet means no hint");
         assertEquals("", PironiMain.resumeHint(null));
+    }
+
+    @Test
+    void aPrivateRunsBannerOffersNothingToResume() {
+        String banner = PironiMain.privateBanner(null);
+        assertTrue(banner.contains("--record-session"), banner);
+        assertFalse(banner.contains("/resume"), banner);
     }
 
     @Test
