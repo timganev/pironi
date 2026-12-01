@@ -32,13 +32,29 @@ class SkillWeightingTest {
     }
 
     @Test
-    void oneWordOfPromiseIsEnough() throws Exception {
+    void twoWordsOfPromiseAreEnough() throws Exception {
         skill("outlook-map", "Where mail and calendar data lives.", "outlook, mailbox, calendar");
 
-        SkillStore.SkillDecision decision = decide("give me an outlook report for the week");
+        SkillStore.SkillDecision decision = decide("give me an outlook calendar report for the week");
 
         assertEquals("chosen", decision.reason(), decision.scores().toString());
         assertEquals("outlook-map", decision.chosen().orElseThrow().name());
+    }
+
+    @Test
+    void oneWordOfPromiseIsNotEnough() throws Exception {
+        // Regression: prose picked up skills from one word used in its everyday sense.
+        skill("weather-forecast", "Weather forecasts without an API key.", "weather, wind, вятър, прогноза");
+        skill("weekly-reset", "Weekly review of the past and coming week.", "weekly, седмица, изминалата");
+
+        for (String prose : new String[]{
+                "Напиши кратка проза за есента и вятъра в косите ѝ",
+                "write a short story about the wind over the sea",
+                "Напиши разказ за изминалата година на героя"}) {
+            SkillStore.SkillDecision decision = decide(prose);
+            assertEquals("below-threshold", decision.reason(), prose + " " + decision.scores());
+            assertTrue(decision.chosen().isEmpty(), prose);
+        }
     }
 
     @Test
@@ -54,11 +70,11 @@ class SkillWeightingTest {
     }
 
     @Test
-    void twoWordsOfProseStillReachTheThreshold() throws Exception {
+    void enoughWordsOfProseStillReachTheThreshold() throws Exception {
         // Prose is weaker, not worthless: enough of it still says the subject is this one.
         skill("team-lead", "Windows workflows for Planner, CSV and status reports.", null);
 
-        assertEquals("chosen", decide("write the planner status report").reason());
+        assertEquals("chosen", decide("write the windows planner csv status report").reason());
     }
 
     @Test
@@ -66,7 +82,7 @@ class SkillWeightingTest {
         // The directory name is chosen as deliberately as any trigger.
         skill("weather-forecast", "Nothing here says what it is about.", null);
 
-        assertEquals("chosen", decide("what is the weather tomorrow").reason());
+        assertEquals("chosen", decide("what is the weather forecast tomorrow").reason());
     }
 
     @Test

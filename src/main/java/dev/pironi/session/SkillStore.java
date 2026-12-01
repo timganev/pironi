@@ -25,6 +25,15 @@ public final class SkillStore {
     private static final int MAX_SKILL_CHARACTERS = 24_000;
     /** What a word in the name or triggers is worth, against one that is only in the prose. */
     private static final int NAMED_WORD = 2;
+    /**
+     * The score a skill needs before it is applied unasked: two trigger words, or one and two of
+     * its description, or four of its description. One trigger word used to be enough, and prose
+     * kept picking up skills from a single word used in its everyday sense: "вятъра в косите"
+     * loaded the weather skill, "двадесет години" the weekly review. The model sees every skill's
+     * name and description and can call read_skill itself, so a weak match left unapplied costs
+     * one read at most.
+     */
+    static final int MIN_SCORE = 2 * NAMED_WORD;
 
     private final Path skillsDir;
 
@@ -156,11 +165,10 @@ public final class SkillStore {
                 }
             }
             scores.sort(java.util.Comparator.comparingInt(SkillStore::scoreOf).reversed());
-            // A named word is worth the threshold on its own: "give me an outlook report"
-            // names its subject outright and used to apply nothing, because one word of prose
-            // and one word of promise counted the same.
+            // A trigger word weighs more than a word of description, but one on its own is too
+            // often the same word used in its everyday sense, so it no longer clears MIN_SCORE.
             String reason = bestScore == 0 ? "no-match"
-                    : bestScore < NAMED_WORD ? "below-threshold"
+                    : bestScore < MIN_SCORE ? "below-threshold"
                     : tied ? "tie"
                     : "chosen";
             // Which skills tied, so the model can be told rather than left with nothing. A tie

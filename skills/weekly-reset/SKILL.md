@@ -1,7 +1,7 @@
 # weekly-reset
 
 description: The recurring look back over a week and forward over the next, and what such a pass reliably misses.
-triggers: weekly, fortnight, retrospective, retro, standup, ретроспекция, седмица, седмичен, седмичния, седмично, изминалата, следващата, предстоящи, застояли, забуксували, изостава, изостават, буксува, натовареност, капацитет
+triggers: weekly, fortnight, retrospective, retro, standup, review, преглед, ретроспекция, седмица, седмичен, седмичния, седмично, изминалата, следващата, предстоящи, застояли, забуксували, изостава, изостават, буксува, натовареност, капацитет
 
 Where the calendar, the mail and the tasks live is a separate question — on Windows that is
 `windows-outlook`. This is about what a week's worth of them adds up to.

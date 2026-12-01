@@ -48,14 +48,14 @@ class ShippedSkillRoutingTest {
     @Test
     void everyShippedSkillIsReachedByTheQuestionsItExistsFor() {
         List<String[]> questions = List.of(
-                new String[]{"weather-forecast", "дай ми прогноза за времето за три дни"},
-                new String[]{"weather-forecast", "what is the forecast for Paris tomorrow"},
+                new String[]{"weather-forecast", "дай ми прогноза за времето за три дни, температура и дъжд"},
+                new String[]{"weather-forecast", "what is the weather forecast for Paris tomorrow"},
                 new String[]{"windows-outlook", "извади ми срещите от календара на Outlook"},
                 new String[]{"windows-teams", "read the teams indexeddb store"},
                 new String[]{"action-items", "какво решихме и кой за какво е отговорник"},
                 new String[]{"action-items", "extract the commitments from this transcript"},
                 new String[]{"email-triage", "кое от натрупалите се е спешно"},
-                new String[]{"email-triage", "which threads are still unanswered"},
+                new String[]{"email-triage", "which threads are still unanswered and urgent"},
                 new String[]{"weekly-reset", "направи седмичния преглед"},
                 new String[]{"weekly-reset", "what is my weekly retrospective"}
         );
@@ -119,7 +119,7 @@ class ShippedSkillRoutingTest {
      */
     @Test
     void aTieNamesWhatTiedInsteadOfLookingLikeNoMatch() {
-        SkillStore.SkillDecision decision = store.decide("triage my inbox");
+        SkillStore.SkillDecision decision = store.decide("triage the unanswered mail in my inbox");
 
         assertEquals("tie", decision.reason(), decision.scores().toString());
         assertTrue(decision.tied().size() > 1, "a tie with fewer than two skills is not a tie: "
