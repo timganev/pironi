@@ -28,6 +28,7 @@ cp "$jar_path" "$bundle_dir/pironi.jar"
 printf '%s' "$version" > "$bundle_dir/version.txt"
 cp dist/unix/pironi "$bundle_dir/pironi"
 cp README.md "$bundle_dir/README.md"
+cp LICENSE NOTICE "$bundle_dir/"
 # The examples ship beside the README so a person can see what a persona looks like without
 # going to the repository for it.
 for example in SOUL.example.md USER.example.md; do

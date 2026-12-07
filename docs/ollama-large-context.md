@@ -44,7 +44,6 @@ PIRONI_MAX_OUTPUT_TOKENS=16384
 ```
 
 The measured 131k profile needs OpenJDK 25, Maven 3.9+, Ollama with
-`qwen3.6:35b-a3b`, and roughly 21–24 GB of free GPU memory. The associated log
-wrapper additionally needs `jq`, `tools/allure-digest`, `tools/kibana-logs`,
-and Kibana credentials in `~/.config/kibana_ui_cred`.
+`qwen3.6:35b-a3b`, and roughly 21–24 GB of free GPU memory. The log-collecting
+wrapper used in that session was project-specific and is not part of Pironi.
 

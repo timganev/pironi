@@ -55,7 +55,7 @@ bundle=$(dirname "$launcher")
 echo "bundle: $bundle"
 
 echo "== contents =="
-for required in pironi.jar version.txt README.md; do
+for required in pironi.jar version.txt README.md LICENSE NOTICE; do
   [[ -f "$bundle/$required" ]] || { echo "missing from the bundle: $required" >&2; exit 1; }
 done
 if [[ ! -x "$bundle/runtime/bin/java" && ! -f "$bundle/runtime/bin/java.exe" ]]; then

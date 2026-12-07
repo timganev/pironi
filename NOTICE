@@ -1,0 +1,12 @@
+Pironi
+Copyright 2026 Tihomir Ganev
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Bundled third-party components keep their own licenses:
+- Jackson (com.fasterxml.jackson) - Apache License 2.0
+- JLine (org.jline) - BSD 3-Clause License
+
+The portable release archives also bundle a trimmed OpenJDK 25 runtime, licensed
+under the GNU General Public License v2 with the Classpath Exception; its license
+files are included in the runtime's legal/ directory.

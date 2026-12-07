@@ -232,11 +232,11 @@ class TerminalStatusReporterTest {
                 bytes.toString(StandardCharsets.UTF_8));
 
         bytes.reset();
-        reporter.workspaceChanged(Path.of("/workspace/ccc"));
+        reporter.workspaceChanged(Path.of("/workspace/demo"));
 
         // The row exists to say where work is happening; after a move it named the old place.
         String after = bytes.toString(StandardCharsets.UTF_8);
-        assertTrue(after.contains("ccc"), after);
+        assertTrue(after.contains("demo"), after);
         assertFalse(after.contains("project"), after);
     }
 

@@ -31,6 +31,7 @@ Copy-Item -LiteralPath $Jar -Destination (Join-Path $bundleDir "pironi.jar")
 Copy-Item -LiteralPath "dist/windows/pironi.bat" -Destination (Join-Path $bundleDir "pironi.bat")
 Copy-Item -LiteralPath "dist/windows/README-WINDOWS.txt" -Destination (Join-Path $bundleDir "README-WINDOWS.txt")
 Copy-Item -LiteralPath "README.md" -Destination (Join-Path $bundleDir "README.md")
+Copy-Item -LiteralPath "LICENSE", "NOTICE" -Destination $bundleDir
 # The examples ship beside the README so a person can see what a persona looks like without
 # going to the repository for it.
 foreach ($example in @("SOUL.example.md", "USER.example.md")) {

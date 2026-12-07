@@ -1,12 +1,51 @@
 # 🔩 Pironi
 
-Pironi is a small Java 25 coding-agent harness for Ollama and
-OpenAI-compatible chat-completions APIs. It provides a bounded agent loop,
-workspace-scoped tools, explicit mutation approvals, and JSONL traces without
-requiring Python or a separate runtime.
+**A coding agent for machines where only Java is allowed.**
 
-This is an early implementation. Use it in a disposable workspace until the
-tool and approval behavior has been tested for your use case.
+Pironi is a small terminal coding agent written in Java 25. It talks to a local
+model (Ollama, vLLM) or any OpenAI-compatible API, and it ships as one JAR or as
+a portable archive with Java bundled. No Python, no Node, no installer and no
+admin rights are needed.
+
+It is built for locked-down work laptops and for people who run their models
+locally and want to read and change the agent themselves.
+
+## Why Pironi
+
+- **One artifact.** A 3.9 MiB shaded JAR, or a 34 MiB portable Linux archive
+  with a trimmed Java 25 runtime. Windows, macOS ARM64 and Linux x64 builds are
+  on the [releases page](https://github.com/timganev/pironi/releases/latest).
+- **Local first, private by default.** Your personal context files are never
+  sent to a cloud provider unless you pass `--personal-context allow`. Runs
+  leave no session files or traces unless you ask for them.
+- **Safe edits.** Every file write stays inside the workspace, is written
+  atomically and gets a checkpoint you can roll back. Mutating tools go through
+  an approval mode: `ask`, `auto` or `read-only`.
+- **Checked, not trusted.** After the agent changes source files, it may only
+  report success once the project's own build and tests pass.
+- **Small overhead.** On a measured tiny task Pironi sent 4,338 input tokens
+  against 20,340 for a larger Python agent, and finished in 2.92 s against
+  5.28 s at the median ([details](https://github.com/timganev/pironi/blob/main/docs/harness-baseline.md)).
+- **Readable.** Plain Java with two runtime dependencies (Jackson and JLine),
+  covered by 752 tests.
+
+## Quick start
+
+```bash
+# Local model through Ollama
+./pironi --model qwen3.6:35b-a3b --workspace /path/to/project
+
+# Any OpenAI-compatible server, for example vLLM on port 8000.
+# A key is always required; a local server without --api-key accepts any value.
+export LOCAL_LLM_KEY=local
+./pironi --provider openai-compatible --base-url http://127.0.0.1:8000/v1 \
+  --api-key-env LOCAL_LLM_KEY --model MODEL --workspace /path/to/project
+```
+
+Pironi is early software. Start it in a disposable workspace or with
+`--approval read-only` until you trust its tools for your use case.
+
+Licensed under the [Apache License 2.0](https://github.com/timganev/pironi/blob/main/LICENSE).
 
 ## Download and run
 
