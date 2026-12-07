@@ -1,7 +1,57 @@
 # Harness baseline: Pironi vs Hermes
 
-Moved out of README so the install-and-run page stays a manual. This is a dated
-measurement and its reproduction script, kept beside the CSV it produced.
+Moved out of README so the install-and-run page stays a manual. These are dated
+measurements; the newest comes first.
+
+## 2026-12-07: Pironi vs Hermes 0.22.5, local Qwen 4 and DeepSeek V4 Flash
+
+Pironi at commit `abce7aa` plus the licensing changes, Hermes
+`v0.22.5+1903.ge5ea5fd`. Same prompt as below (`Отговори на български само с:
+Здравей`), one excluded warm-up and five measured runs per harness in
+alternating order, a fresh workspace per run. All 40 measured runs exited 0 and
+answered exactly `Здравей`.
+
+- Local: `qwen4` (Qwen4-35B-A3B W4A16) on vLLM at `127.0.0.1:8087`, Intel Arc
+  Pro B70.
+- Cloud: `deepseek-v4-flash` through the direct DeepSeek API.
+- Pironi: `--approval read-only --personal-context deny --max-turns 2`; tokens
+  from its `--trace` file.
+- Hermes: a fresh `HERMES_HOME` holding only a `model:` block (no plugins, MCP,
+  memory or rules), `--ignore-rules`, tokens from `--usage-file`.
+
+Hermes 0.22 hands a `-z` one-shot to a background gateway process that stays
+alive after the command returns. Its client therefore measures 64–69 MiB while
+the gateway holds another 264–307 MiB. The runs were taken twice: **cold**
+stops that gateway before every Hermes run; **warm** leaves it running.
+
+| Endpoint | Mode | Harness | Wall time, median (range) | Peak RSS | Background gateway | Input tokens | Output tokens, median |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen 4 local | cold | Pironi | 2.78 s (2.73–2.90) | 112.9 MiB | none | 4,002 | 79 |
+| Qwen 4 local | cold | Hermes | 4.85 s (4.78–14.77) | 68.5 MiB | 263.8 MiB | 12,657 | 22 |
+| Qwen 4 local | warm | Pironi | 2.84 s (2.72–2.87) | 111.9 MiB | none | 4,002 | 82 |
+| Qwen 4 local | warm | Hermes | 2.34 s (2.30–2.74) | 63.8 MiB | 267.4 MiB | 12,657 | 21 |
+| DeepSeek V4 Flash | cold | Pironi | 1.88 s (1.48–2.27) | 127.6 MiB | none | 3,982 | 51 |
+| DeepSeek V4 Flash | cold | Hermes | 4.42 s (4.12–13.87) | 68.7 MiB | 304.6 MiB | 12,678 | 5 |
+| DeepSeek V4 Flash | warm | Pironi | 2.14 s (1.68–2.33) | 127.7 MiB | none | 3,982 | 58 |
+| DeepSeek V4 Flash | warm | Hermes | 1.77 s (1.38–1.98) | 63.9 MiB | 307.0 MiB | 12,678 | 5 |
+
+What the numbers say:
+
+- Pironi sends about 69% fewer input tokens on both endpoints.
+- From a cold start Pironi finishes first. Against an already running Hermes
+  gateway, Hermes is 0.4–0.5 s faster.
+- Pironi writes more output tokens: its JSON protocol always carries `thought`,
+  `finding` and `remember` fields. On the local model that is most of the
+  remaining gap, together with about 0.5 s of JVM start.
+- The two harnesses did not use the same reasoning setting: Pironi's DeepSeek
+  profile enables thinking, while the minimal Hermes config left it at the
+  provider default. Output token counts are therefore not directly comparable.
+- On this Qwen 4 vLLM build the prefix cache reused at most 3,264 prompt tokens
+  even for an identical request, so every request recomputes its tail. This
+  affects both harnesses and is a property of the serving stack, not of either
+  harness.
+
+## 2026-08-09: Pironi v0.1.10 vs Hermes 0.20.0, DeepSeek
 
 
 This baseline was repeated on 2026-08-09 with Pironi `v0.1.10` and Hermes
