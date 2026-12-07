@@ -10,6 +10,14 @@ in Ollama.
 Pironi keeps its prompts small. On a metered API that is money; on a local
 model it is speed and room in the context window.
 
+> **No warranty, no liability.** Pironi is free software under the Apache
+> License 2.0 and is provided "as is", without warranty of any kind. It is an
+> AI agent and it makes mistakes: it can misread a task, run the wrong command,
+> change or delete the wrong files, or send your data to the model you chose.
+> **You use it at your own risk. The author accepts no responsibility for any
+> damage, data loss or cost it causes.** Keep backups, review what it does, and
+> start with `--approval read-only` or `ask`.
+
 ## Why it exists
 
 Many work laptops are locked down. A model runtime such as Ollama may be
@@ -100,8 +108,20 @@ Pironi is early software. Try it on a copy of a project first.
 
 ## Privacy
 
-- **Runs leave nothing on disk** unless you start with `--record-session`: no
-  transcript, no trace, no saved findings.
+- **Without `--record-session` a run keeps no transcript, no trace and no
+  saved findings, but it is not traceless.** Pironi still writes to
+  `~/.pironi`:
+  - `last-session.properties`: the provider, model, endpoint, workspace path
+    and settings of the last start, with the time it was written;
+  - `images/`: a copy of every image you paste or attach, kept until you
+    delete it;
+  - `skills/*/.used`: when each skill was last applied;
+  - `theme.properties`, `config.properties`, and the `USER.md` lines you add
+    with `/remember`.
+
+  In the workspace, `.pironi/checkpoints/` holds copies of files from before
+  the agent changed them. They are removed when Pironi exits normally, or on
+  the next start after a crash. Delete `~/.pironi` to remove everything.
 - **API keys are read from environment variables** and never written to
   config files or traces.
 - **Your personal files** (`~/.pironi/SOUL.md` and `USER.md`) are sent to the
@@ -145,3 +165,5 @@ java -jar target/pironi-0.1.0-SNAPSHOT.jar --help
   token, time and memory measurements against Hermes.
 
 Licensed under the [Apache License 2.0](https://github.com/timganev/pironi/blob/main/LICENSE).
+**Pironi is provided "as is", without warranty of any kind, and the author
+accepts no liability for its use.**

@@ -496,8 +496,14 @@ There is no delete tool. Deleting goes through `run_command` (`rm`, `del`),
 which means it is shown and confirmed like any other command instead of being
 one auto-approved tool call.
 
-Runs are private by default: nothing of the conversation is written to disk -
-no session transcript, checkpoint or index entry, no trace, no new findings.
+By default a run records no conversation: no session transcript, session
+checkpoint or index entry, no trace, no new findings. It is not traceless,
+though. `~/.pironi/last-session.properties` keeps the provider, model,
+endpoint, workspace path and settings of the last start with the time it was
+written; `~/.pironi/images/` keeps a copy of every pasted or attached image
+until it is deleted; each skill's `.used` file records when it was last
+applied; and `WORKSPACE/.pironi/checkpoints/` holds pre-change copies of edited
+files until Pironi exits normally (or until the next start after a crash).
 Start with `--record-session` to keep the run in `~/.pironi/sessions`, write the
 trace to `WORKSPACE/.pironi/trace.jsonl` and let it save findings. An explicit
 `--trace PATH` writes a trace without recording the session. Neither is
