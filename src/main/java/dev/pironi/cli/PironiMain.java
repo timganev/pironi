@@ -13,6 +13,7 @@ import dev.pironi.agent.MarkdownAnswer;
 import dev.pironi.agent.PersonalContextMode;
 import dev.pironi.agent.SubagentEvents;
 import dev.pironi.agent.SystemPrompt;
+import dev.pironi.model.ImageAttachments;
 import dev.pironi.model.ModelClient;
 import dev.pironi.model.ProviderConfig;
 import dev.pironi.model.ProviderType;
@@ -225,6 +226,7 @@ public final class PironiMain {
         );
         String[] effectiveArguments = args.length == 0 ? lastSession.loadArguments() : args;
         CliOptions options = CliOptions.parse(effectiveArguments, System.getenv());
+        ImageAttachments.useHome(options.pironiHome());
         ObjectMapper objectMapper = new ObjectMapper();
         Workspace workspace = new Workspace(options.workspace());
         lastSession.save(options);

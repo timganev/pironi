@@ -36,11 +36,22 @@ public final class ImageAttachments {
     /** A conversation resends its pictures on every turn; each file is encoded once. */
     private static final Map<Path, String> ENCODED = new ConcurrentHashMap<>();
 
+    /**
+     * Where pasted pictures are kept. It follows the Pironi home, so --portable and --pironi-home
+     * keep them there too instead of leaving them in the user's own ~/.pironi.
+     */
+    private static volatile Path store = Path.of(System.getProperty("user.home"), ".pironi", "images");
+
     private ImageAttachments() {
     }
 
     public static Path defaultStore() {
-        return Path.of(System.getProperty("user.home"), ".pironi", "images");
+        return store;
+    }
+
+    /** Points the picture store at {@code pironiHome/images}; called once at startup. */
+    public static void useHome(Path pironiHome) {
+        store = pironiHome.resolve("images");
     }
 
     /** @return the media type for a file name Pironi can attach, or null for anything else */

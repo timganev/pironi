@@ -3,6 +3,7 @@ package dev.pironi.model;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ImageAttachmentsTest {
@@ -78,5 +80,26 @@ class ImageAttachmentsTest {
         ObjectNode message = objectMapper.createObjectNode();
         ImageAttachments.writeContent(message, role, content, home.resolve("images"));
         return message.path("content");
+    }
+    @AfterEach
+    void restoreTheOrdinaryHome() {
+        ImageAttachments.useHome(Path.of(System.getProperty("user.home"), ".pironi"));
+    }
+
+    /**
+     * The store was fixed at ~/.pironi/images, so a --portable copy run from a stick left every
+     * pasted picture behind on the machine it visited, and --pironi-home did not move them either.
+     */
+    @Test
+    void picturesAreKeptUnderThePironiHomeItWasStartedWith() throws Exception {
+        Path portableHome = home.resolve("bundle").resolve(".pironi");
+
+        ImageAttachments.useHome(portableHome);
+        Path picture = ImageAttachments.stash(PIXELS, "png", ImageAttachments.defaultStore());
+
+        assertEquals(portableHome.resolve("images"), ImageAttachments.defaultStore());
+        assertTrue(picture.startsWith(portableHome.resolve("images")), picture.toString());
+        assertFalse(picture.startsWith(Path.of(System.getProperty("user.home"), ".pironi")),
+                "a portable run must not write into the user's own home: " + picture);
     }
 }
